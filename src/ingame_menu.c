@@ -24,7 +24,7 @@
 #include "cheats.h"
 #include "nanoprintf.h"
 #include "fonts/font_render.h"
-#include "menu_messages.h"
+#include "autogen/menu_messages.h"
 #include "res/logo.h"
 #include "fatfs/ff.h"
 #include "supercard_driver.h"
@@ -712,7 +712,7 @@ static void draw_icon(uint8_t *fb, unsigned iconn, unsigned x, unsigned y) {
 }
 
 void draw_states_menu(uint8_t *fb, unsigned framen) {
-  char tmp[32];
+  char tmp[64];
   int max_state = makepers >= 0 ? 0 : num_mem_savestates;
 
   for (int o = -2; o <= 2; o++) {
@@ -1004,7 +1004,7 @@ bool state_load() {
 void del_diskstate() {
   set_supercard_mode(MAPPED_SDRAM, true, true);
   char tmp[256];
-  npf_snprintf(tmp, sizeof(tmp), "%s.%d.state", savestate_pattern, -state_slot - 1);
+  npf_snprintf(tmp, sizeof(tmp), "%s.%d.state", savestate_pattern, -state_slot);
   f_unlink(tmp);
   diskslot_valid[-state_slot - 1] = 0;
 }
@@ -1053,12 +1053,9 @@ void rtckey(uint16_t keyp) {
 
     fixdate(&rtc_date);
   } else if (copt == 5) {
-    if (keyp & KEY_BUTTUP)
-      rtc_speed++;
-    if (keyp & KEY_BUTTDOWN)
-      rtc_speed--;
-
-    rtc_speed = rtc_speed % MAX_SPEED_OPTS;
+    rtc_speed = ((keyp & KEY_BUTTUP)   ? (rtc_speed + 1) :
+                 (keyp & KEY_BUTTDOWN) ? (rtc_speed + MAX_SPEED_OPTS - 1) :
+                                          rtc_speed) % MAX_SPEED_OPTS;
   }
 }
 

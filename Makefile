@@ -1,5 +1,5 @@
 
-VERSION_WORD := 0x00000016
+VERSION_WORD := 0x00000017
 VERSION_SLUG_WORD := $(shell git rev-parse --short=8 HEAD || echo FFFFFFFF)
 
 PREFIX		:= arm-none-eabi-
@@ -255,7 +255,7 @@ thumbstart.gba: thumbstart.ewram.gba.comp $(SPLASHFILES)
 	$(OBJCOPY) --output-target=binary thumbstart.elf thumbstart.gba
 	./tools/fw-fixer.py thumbstart.gba
 
-firmware.ewram.gba: $(INFILES) ingamemenu.payload superfw.dldi.payload directsave.payload ingame_trampoline.payload src/messages_data.h ldscripts/gba_ewram.ld.i
+firmware.ewram.gba: $(INFILES) ingamemenu.payload superfw.dldi.payload directsave.payload ingame_trampoline.payload src/autogen/sighash.h src/autogen/messages_data.h ldscripts/gba_ewram.ld.i
 	# Build the actual firmware image
 	$(CC) $(CFLAGS) -o firmware.ewram.elf $(INFILES) -T ldscripts/gba_ewram.ld.i -nostartfiles -Wl,-Map=firmware.ewram.map -Wl,--print-memory-usage -fno-builtin
 	$(OBJCOPY) --output-target=binary firmware.ewram.elf firmware.ewram.gba
@@ -271,7 +271,7 @@ directsave.payload:	$(DIRECTSAVEFILES)
 			-nostartfiles -fno-builtin -Wl,-Map=directsave.map -Wl,--print-memory-usage
 	$(OBJCOPY) --output-target=binary directsave.elf directsave.payload
 
-ingamemenu.payload:	$(MENUFILES) src/menu_messages.h
+ingamemenu.payload:	$(MENUFILES) src/autogen/menu_messages.h
 	# Build in-game menu
 	$(CC) $(INGAME_CFLAGS) -o ingamemenu.elf $(MENUFILES) -T ldscripts/gba_ingame.ld \
 			-nostartfiles -fno-builtin -Wl,-Map=firmware.ingame.map -Wl,--print-memory-usage
@@ -281,8 +281,8 @@ ingame_trampoline.payload:	src/ingame_trampoline.S
 	$(CC) $(BASEFLAGS) -nostartfiles -T ldscripts/gba_ingametramp.ld -o ingame_trampoline.elf src/ingame_trampoline.S
 	$(OBJCOPY) --output-target=binary ingame_trampoline.elf ingame_trampoline.payload
 
-src/messages_data.h:	res/messages.py $(wildcard res/lang/*.json)
-	./res/messages.py h main > src/messages_data.h
+src/autogen/messages_data.h:	res/messages.py $(wildcard res/lang/*.json)
+	mkdir -p src/autogen/ && ./res/messages.py h main > $@
 
 # Translation packs (everything but English), to be copied to /.superfw/lang/ on the SD card.
 # They depend on the board, as some strings only exist in some (see SUPPORT_* defines).
@@ -300,8 +300,11 @@ sdcard:	all
 	cp superfw.gba sdcard/SFW.GBA
 	cp lang/*.lng sdcard/.superfw/lang/
 
-src/menu_messages.h:	res/messages.py
-	./res/messages.py h menu > src/menu_messages.h
+src/autogen/menu_messages.h:	res/messages.py
+	mkdir -p src/autogen/ && ./res/messages.py h menu > $@
+
+src/autogen/sighash.h:	src/save_signatures.h
+	mkdir -p src/autogen/ && ./tools/gensighash.py $< --max-ops=1 > $@
 
 # Boot splash screen (see res/splashcv.py), included by rom_boot.S
 res/splash.raw res/splash.pal:	res/splash.png res/splashcv.py
@@ -332,5 +335,5 @@ upkr.elf:	tools/upkr.cc
 	g++ -o $@ $< -O3 -ffast-math
 
 clean:
-	rm -rf lang sdcard; rm -f ldscripts/*.i *.gba *.elf *.payload *.map res/*.comp res/splash.raw res/splash.pal emu/*.comp *.comp src/menu_messages.h src/messages_data.h
+	rm -rf lang sdcard; rm -f ldscripts/*.i *.gba *.elf *.payload *.map res/*.comp res/splash.raw res/splash.pal emu/*.comp *.comp src/autogen/*
 

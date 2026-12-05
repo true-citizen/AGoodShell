@@ -444,7 +444,8 @@ static struct {
 } smenu;
 
 // Same but for popups.
-static struct {
+// In EWRAM, as IWRAM is almost full
+__attribute__((section(".ewram"))) static struct {
   const char *alert_msg;          // Extra pop-up message
 
   uint8_t pop_num;                // Current pop-up in display
@@ -702,7 +703,7 @@ bool generate_patches_progress(const char *fn, unsigned fs) {
       set_supercard_mode(MAPPED_SDRAM, true, false);
       dma_memcpy32(&hiscratch[j], tmp, sizeof(tmp)/4);
       set_supercard_mode(MAPPED_SDRAM, true, true);
-      if (j & ~0xFFFF)
+      if (j & ~0x1FFFF)
         loadrom_progress((i*2 + j) >> 8, fs >> 7);
     }
     // Amount to process.
@@ -1122,7 +1123,10 @@ static void load_patchdb_action(bool confirm) {
 
 unsigned guess_file_type(const uint8_t *header) {
   const t_rom_header *gbah = (t_rom_header*)header;
-  uint32_t sig = *(uint32_t*)header;
+  union {
+    uint32_t sig;
+    uint32_t data[0];
+  } *hdr = (void*)header;
 
   if (gbah->fixed == 0x96 && gbah->unit_code == 0x00 && gbah->devtype == 0x00 &&
       header[3] == 0xEA /* Starts with an unconditional branch */ &&
@@ -1130,10 +1134,12 @@ unsigned guess_file_type(const uint8_t *header) {
     return FileTypeGBA;
   else if (validate_gb_header(&header[0x100]))
     return FileTypeGB;
-  else if (sig == 0x1A53454E)
+  else if (hdr->sig == 0x1A53454E)
     return FileTypeNES;
-  else if (sig == 0x31424450)
+  else if (hdr->sig == 0x31424450)
     return FileTypePatchDB;
+  else if (hdr->data[3] == 0x4B4E5320 && hdr->data[6] == 0x4E4F4954)
+    return FileTypeNGP;
 
   return FileTypeUnknown;
 }
@@ -1252,6 +1258,12 @@ NOINLINE static void browser_open(const char *fn, uint32_t fs) {
             browser_open_gba(fn, fs, true); break;
           case FileTypeGB:
             start_emu_game(get_emu_info("gbc"), fn, fs);
+            break;
+          case FileTypeNES:
+            start_emu_game(get_emu_info("nes"), fn, fs);
+            break;
+          case FileTypeNGP:
+            start_emu_game(get_emu_info("ngp"), fn, fs);
             break;
           case FileTypePatchDB:
             strbcpy(spop.p.pdb_ld.fn, fn, sizeof(spop.p.pdb_ld.fn));
@@ -3128,7 +3140,7 @@ typedef struct {
   char val[44];
   uint8_t kind;
 } t_prow;
-static t_prow prows[SettMAX + 1];
+__attribute__((section(".ewram"))) static t_prow prows[SettMAX + 1];
 static unsigned prow_n;
 
 static void prow_add(const char *label, const char *val, uint8_t kind) {
