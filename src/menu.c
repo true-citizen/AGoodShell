@@ -3372,7 +3372,7 @@ void render_info(volatile uint8_t *frame) {
     draw_central_text("AGoodShell++ by true-citizen", frame, 120, y0);
     draw_central_text("AGoodShell++ by true-citizen", frame, 121, y0);
     draw_central_text("based on SuperFW by davidgf", frame, 120, y0 + 16);
-    npf_snprintf(tmp, sizeof(tmp), "Version %lu.%lub (%08lx)", vmaj, vmin, gitver);
+    npf_snprintf(tmp, sizeof(tmp), "Version %lu.%luc (%08lx)", vmaj, vmin, gitver);
     draw_central_text(tmp, frame, 120, y0 + 32);
     draw_central_text(FW_FLAVOUR " variant", frame, 120, y0 + 48);
     break;
