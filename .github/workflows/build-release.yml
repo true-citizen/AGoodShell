@@ -17,7 +17,7 @@ jobs:
 
     steps:
       - name: Install dependencies
-        run: sudo apt-get install gcc-arm-none-eabi
+        run: sudo apt-get install gcc-arm-none-eabi python3-pil
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
